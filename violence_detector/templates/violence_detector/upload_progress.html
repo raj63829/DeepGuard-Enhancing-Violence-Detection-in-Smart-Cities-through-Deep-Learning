@@ -1,0 +1,43 @@
+{% extends 'violence_detector/base.html' %}
+{% load static %}
+
+{% block title %}Processing Footage | DeepGuard Platform{% endblock %}
+
+{% block content %}
+<div class="page-header" id="progressHeader">
+    <div>
+        <h1 class="page-title">Analysis Pipeline Active</h1>
+        <p class="page-subtitle">Video file registered successfully. Spatiotemporal feature extraction in progress.</p>
+    </div>
+</div>
+
+<div class="glass-panel progress-container" id="analysisProgressContainer">
+    <div class="progress-loader" id="progressSpinner"></div>
+    
+    <div class="progress-percentage" id="progressPercent">0%</div>
+    
+    <div class="progress-bar-wrapper" id="progressBarWrapper">
+        <div class="progress-bar-fill" id="progressBarFill" style="width: 0%;"></div>
+    </div>
+    
+    <div class="progress-status" id="progressStatusText">Initializing CUDA spatiotemporal kernels...</div>
+    
+    <div style="margin-top: 3rem; border-top: 1px solid var(--border-glass); padding-top: 2rem; display: flex; flex-direction: column; gap: 0.75rem; align-items: center;">
+        <span style="font-size: 0.82rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">TARGET FILE</span>
+        <span style="font-size: 0.95rem; font-weight: 700; color: #fff;" id="progressVideoName">{{ analysis.video_name }}</span>
+        
+        <p style="font-size: 0.8rem; color: var(--text-muted); max-width: 440px; line-height: 1.5; margin-top: 0.5rem;">
+            Please remain on this page while our Gated 3D Convolutional Neural Network processes frames, calculates dense optical flows, and computes the threat probability classification matrix.
+        </p>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // Start polling analysis progress
+        runProgressPolling({{ analysis.id }});
+    });
+</script>
+{% endblock %}

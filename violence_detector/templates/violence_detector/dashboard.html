@@ -1,0 +1,173 @@
+{% extends 'violence_detector/base.html' %}
+{% load static %}
+
+{% block title %}Dashboard | DeepGuard Platform{% endblock %}
+
+{% block content %}
+<div class="page-header" id="dashboardHeader">
+    <div>
+        <h1 class="page-title">Surveillance Dashboard</h1>
+        <p class="page-subtitle">Real-time surveillance analytics & political violence detection engine</p>
+    </div>
+    <div>
+        <a href="{% url 'upload' %}" class="btn-glass" id="btnUploadQuickStart">
+            <i class="fas fa-plus"></i> NEW VIDEO ANALYSIS
+        </a>
+    </div>
+</div>
+
+<!-- Grid of Key Analytics Indicators -->
+<div class="stats-grid" id="statsGrid">
+    <div class="stat-card glass-panel" id="cardTotalAnalyses">
+        <div class="stat-info">
+            <span class="stat-label">Total Analyzed</span>
+            <span class="stat-value" id="valTotalAnalyses">{{ total_count }}</span>
+        </div>
+        <div class="stat-icon purple">
+            <i class="fas fa-video"></i>
+        </div>
+    </div>
+    
+    <div class="stat-card glass-panel" id="cardViolentThreats">
+        <div class="stat-info">
+            <span class="stat-label">Violent Threats</span>
+            <span class="stat-value" id="valViolentThreats" style="color:var(--danger);">{{ violent_count }}</span>
+        </div>
+        <div class="stat-icon red">
+            <i class="fas fa-person-burst"></i>
+        </div>
+    </div>
+
+    <div class="stat-card glass-panel" id="cardSecureZones">
+        <div class="stat-info">
+            <span class="stat-label">Secure Zones</span>
+            <span class="stat-value" id="valSecureZones" style="color:var(--success);">{{ non_violent_count }}</span>
+        </div>
+        <div class="stat-icon green">
+            <i class="fas fa-shield-halved"></i>
+        </div>
+    </div>
+
+    <div class="stat-card glass-panel" id="cardActiveAlarms">
+        <div class="stat-info">
+            <span class="stat-label">Active Alerts</span>
+            <span class="stat-value" id="valActiveAlarms" style="color:var(--warning);">{{ active_alerts }}</span>
+        </div>
+        <div class="stat-icon orange">
+            <i class="fas fa-bell"></i>
+        </div>
+    </div>
+</div>
+
+<!-- Dashboard Visual Analytics Section -->
+<div class="dashboard-grid">
+    <!-- Chart Panel -->
+    <div class="chart-card glass-panel" id="dashboardChartCard">
+        <div class="card-title">
+            <i class="fas fa-chart-line"></i>
+            <span>Threat Classification Metrics</span>
+        </div>
+        <div style="position:relative;height:280px;display:flex;justify-content:center;align-items:center;">
+            <canvas id="threatDoughnutChart" style="max-height:280px;"></canvas>
+            <div style="position:absolute;text-align:center;pointer-events:none;">
+                <span style="font-size:0.75rem;color:var(--text-muted);display:block;text-transform:uppercase;letter-spacing:0.5px;">AVG THREAT</span>
+                <span style="font-size:2.25rem;font-weight:800;color:var(--primary);font-family:monospace;">{{ avg_confidence }}%</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent History Log -->
+    <div class="list-card glass-panel" id="dashboardRecentCard">
+        <div class="card-title">
+            <i class="fas fa-history"></i>
+            <span>Recent Incident Logs</span>
+        </div>
+        
+        <div class="activity-list" id="dashboardActivityList">
+            {% for item in recent_analyses %}
+                <div class="activity-item" onclick="showAnalysisDetail({{ item.id }})" style="cursor:pointer;" id="recent-item-{{ item.id }}">
+                    <div class="activity-meta">
+                        <div class="activity-status-dot {% if item.prediction_label == 'Violent' %}badge-violent{% elif item.prediction_label == 'Non-Violent' %}badge-nonviolent{% else %}badge-pending{% endif %}" 
+                             style="color:{% if item.prediction_label == 'Violent' %}var(--danger){% elif item.prediction_label == 'Non-Violent' %}var(--success){% else %}var(--text-muted){% endif %};">
+                        </div>
+                        <div class="activity-details">
+                            <span class="activity-name" title="{{ item.video_name }}">{{ item.video_name }}</span>
+                            <span class="activity-time">{{ item.created_at|timesince }} ago</span>
+                        </div>
+                    </div>
+                    <div>
+                        {% if item.prediction_label == 'Violent' %}
+                            <span class="badge badge-violent" style="font-size:0.68rem;padding:0.25rem 0.5rem;">VIOLENT</span>
+                        {% elif item.prediction_label == 'Non-Violent' %}
+                            <span class="badge badge-nonviolent" style="font-size:0.68rem;padding:0.25rem 0.5rem;">SECURE</span>
+                        {% else %}
+                            <span class="badge badge-pending" style="font-size:0.68rem;padding:0.25rem 0.5rem;">{{ item.status }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            {% empty %}
+                <p style="text-align:center;padding:3rem 1rem;color:var(--text-muted);font-size:0.9rem;">
+                    No recent footage logs. Click 'New Video Analysis' to start.
+                </p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const ctx = document.getElementById('threatDoughnutChart');
+        if (!ctx) return;
+
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Violent Detections', 'Secure Area Records'],
+                datasets: [{
+                    data: [{{ violent_count }}, {{ non_violent_count }}],
+                    backgroundColor: ['#ef4444', '#10b981'],
+                    borderColor: 'rgba(9, 10, 15, 0.8)',
+                    borderWidth: 3,
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            color: '#9ca3af',
+                            font: {
+                                family: "'Outfit', sans-serif",
+                                size: 12,
+                                weight: 500
+                            },
+                            boxWidth: 15,
+                            padding: 15
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                label += context.raw + ' videos';
+                                return label;
+                            }
+                        }
+                    }
+                },
+                cutout: '80%'
+            }
+        });
+    });
+</script>
+{% endblock %}

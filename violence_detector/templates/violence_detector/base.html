@@ -1,0 +1,172 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}DeepGuard - Violence Detection System{% endblock %}</title>
+    <!-- Meta Descriptions for SEO -->
+    <meta name="description" content="DeepGuard is an advanced AI-powered political violence, protests, and riot detection platform built on RWF-2000 datasets and gated spatiotemporal 3D Convolution networks.">
+    <!-- FontAwesome & Outfit Font -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <nav class="sidebar" id="appSidebar">
+            <a href="{% url 'dashboard' %}" class="sidebar-logo" id="sidebarLogo">
+                <i class="fas fa-shield-halved sidebar-logo-icon"></i>
+                <span class="sidebar-logo-text">DeepGuard</span>
+            </a>
+            
+            <ul class="sidebar-menu">
+                <li>
+                    <a href="{% url 'dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" id="navDashboard">
+                        <i class="fas fa-chart-pie"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{% url 'upload' %}" class="sidebar-link {% if request.resolver_match.url_name == 'upload' or request.resolver_match.url_name == 'upload_progress' %}active{% endif %}" id="navUpload">
+                        <i class="fas fa-cloud-arrow-up"></i>
+                        <span>Analyze Video</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{% url 'history' %}" class="sidebar-link {% if request.resolver_match.url_name == 'history' %}active{% endif %}" id="navHistory">
+                        <i class="fas fa-clock-rotate-left"></i>
+                        <span>Analysis History</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{% url 'alerts' %}" class="sidebar-link {% if request.resolver_match.url_name == 'alerts' %}active{% endif %}" id="navAlerts">
+                        <i class="fas fa-triangle-exclamation"></i>
+                        <span>Security Alerts</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{% url 'ml_report' %}" class="sidebar-link {% if request.resolver_match.url_name == 'ml_report' or request.resolver_match.url_name == 'ml_model_detail' %}active{% endif %}" id="navMlReport">
+                        <i class="fas fa-flask"></i>
+                        <span>ML Report</span>
+                    </a>
+                </li>
+            </ul>
+            
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">
+                        {{ request.user.username|slice:":2"|upper }}
+                    </div>
+                    <div class="user-details">
+                        <span class="user-name">{{ request.user.username }}</span>
+                        <span class="user-role">Security Operator</span>
+                    </div>
+                </div>
+                <a href="{% url 'logout' %}" class="sidebar-link" id="navLogout" style="color:var(--danger);">
+                    <i class="fas fa-power-off"></i>
+                    <span>Log Out</span>
+                </a>
+            </div>
+        </nav>
+
+        <!-- Main Body -->
+        <main class="main-content">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- Immersive Interactive Modal Popup (Available on all templates extending base) -->
+    <div class="modal-overlay" id="detailModal" onclick="closeModal()" style="display:none;">
+        <div class="modal-content-wrapper glass-panel" onclick="event.stopPropagation()">
+            <button class="modal-close" onclick="closeModal()" id="btnModalClose">
+                <i class="fas fa-xmark"></i>
+            </button>
+            
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;border-bottom:1px solid var(--border-glass);padding-bottom:1rem;">
+                <div>
+                    <span class="badge" id="modalBadge">Pending</span>
+                    <h2 id="modalVideoName" style="font-size:1.65rem;font-weight:800;margin-top:0.5rem;letter-spacing:-0.5px;">Video Report Details</h2>
+                    <p style="font-size:0.82rem;color:var(--text-muted);margin-top:0.25rem;">
+                        <i class="far fa-calendar"></i> Analyzed: <span id="modalTimestamp">-</span>
+                    </p>
+                </div>
+                <div style="text-align:right;">
+                    <span style="font-size:0.8rem;color:var(--text-muted);display:block;">COMPUTE DURATION</span>
+                    <span id="modalDuration" style="font-size:1.25rem;font-weight:700;color:var(--primary);font-family:monospace;">-</span>
+                </div>
+            </div>
+
+            <!-- Modal Grid -->
+            <div class="analysis-grid">
+                <div class="glass-panel" style="padding:1rem;background:rgba(0,0,0,0.15);">
+                    <h3 style="font-size:1rem;font-weight:700;margin-bottom:0.75rem;text-transform:uppercase;color:var(--text-muted);letter-spacing:0.5px;">CCTV VIDEO PLAYBACK</h3>
+                    <div class="analysis-video-player" id="mediaContainer">
+                        <video id="modalVideo" controls muted loop></video>
+                    </div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:1.5rem;">
+                    <!-- Threat gauges -->
+                    <div class="glass-panel" style="padding:1.5rem;">
+                        <h4 style="font-size:0.95rem;font-weight:700;color:var(--text-muted);margin-bottom:1.25rem;text-transform:uppercase;letter-spacing:0.5px;">Threat Level Report</h4>
+                        
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+                            <span style="font-weight:600;font-size:0.95rem;">VIOLENCE THREAT</span>
+                            <span id="modalViolencePct" style="font-size:1.35rem;font-weight:800;color:var(--danger);font-family:monospace;">0%</span>
+                        </div>
+                        
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;">
+                            <span style="font-weight:600;font-size:0.95rem;">SECURE AREA RATIO</span>
+                            <span id="modalNonViolencePct" style="font-size:1.35rem;font-weight:800;color:var(--success);font-family:monospace;">0%</span>
+                        </div>
+                    </div>
+
+                    <!-- Visual Timeline Indicators -->
+                    <div class="glass-panel" id="modalTimeline" style="padding:1.5rem;display:none;border-color:rgba(239, 68, 68, 0.25);">
+                        <h4 style="font-size:0.95rem;font-weight:700;color:var(--danger);margin-bottom:0.75rem;text-transform:uppercase;letter-spacing:0.5px;">
+                            <i class="fas fa-triangle-exclamation"></i> Security Alert Dispatched
+                        </h4>
+                        <p style="font-size:0.88rem;color:var(--text-muted);line-height:1.5;margin-bottom:1rem;">
+                            Violence detected above configured system safety limits. Threat severity rating: <span id="modalThreatLevel" style="font-weight:700;color:#fff;">MEDIUM</span>.
+                        </p>
+                    </div>
+
+                    <!-- Threat Action notes -->
+                    <div class="glass-panel" id="modalAlertCard" style="padding:1.5rem;display:none;">
+                        <h4 style="font-size:0.95rem;font-weight:700;color:var(--text-muted);margin-bottom:1rem;text-transform:uppercase;letter-spacing:0.5px;">ALERT RESOLUTION LOG</h4>
+                        <div class="form-group" style="margin-bottom:1rem;">
+                            <label class="form-label" style="font-size:0.85rem;">INCIDENT STATUS</label>
+                            <select id="alertStatusSelect" class="form-input" style="background:#090a0f;">
+                                <option value="UNRESOLVED">Unresolved / Dispatch Active</option>
+                                <option value="INVESTIGATING">Investigating / Under Review</option>
+                                <option value="RESOLVED">Resolved / Secure State Restored</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom:1.25rem;">
+                            <label class="form-label" style="font-size:0.85rem;">INVESTIGATION NOTES</label>
+                            <textarea id="alertNotesInput" class="form-input" rows="3" style="background:#090a0f;resize:none;font-family:inherit;font-size:0.88rem;" placeholder="Type incident assessment details here..."></textarea>
+                        </div>
+                        <button class="btn-glass" id="btnSaveAlertResolution" style="width:100%;justify-content:center;">
+                            <i class="fas fa-floppy-disk"></i> Update Security Status
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Frame extractor scrollables -->
+            <div class="reels-container">
+                <h3 class="reels-title"><i class="fas fa-film"></i> Spatiotemporal Analysis Reel (uniform frame vs dense optical flow)</h3>
+                <div class="reels-scroller" id="modalVisualsScroller">
+                    <!-- Reels loaded dynamically -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="{% static 'js/dashboard.js' %}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

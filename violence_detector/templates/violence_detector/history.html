@@ -1,0 +1,131 @@
+{% extends 'violence_detector/base.html' %}
+{% load static %}
+
+{% block title %}Analysis History | DeepGuard Platform{% endblock %}
+
+{% block content %}
+<div class="page-header" id="historyHeader">
+    <div>
+        <h1 class="page-title">Detection History</h1>
+        <p class="page-subtitle">Historical log registry of analyzed CCTV feeds and detected incidents</p>
+    </div>
+    <div>
+        <a href="{% url 'upload' %}" class="btn-glass" id="btnUploadHistoryStart">
+            <i class="fas fa-upload"></i> ANALYZE NEW FOOTAGE
+        </a>
+    </div>
+</div>
+
+<!-- Search & Filtering Panels -->
+<div class="glass-panel" style="padding: 1.5rem; margin-bottom: 2rem;" id="filterPanel">
+    <form method="GET" action="{% url 'history' %}" style="display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: flex-end;">
+        <div class="form-group" style="flex: 1; min-width: 250px; margin-bottom: 0;">
+            <label class="form-label" style="font-size: 0.8rem; letter-spacing: 0.5px;">SEARCH FOOTAGE BY NAME</label>
+            <div style="position: relative; display: flex; align-items: center;">
+                <i class="fas fa-search" style="position: absolute; left: 1rem; color: var(--text-muted);"></i>
+                <input type="text" name="search" id="inputSearch" class="form-input" style="padding-left: 2.75rem;" placeholder="Search filename..." value="{{ search_query }}">
+            </div>
+        </div>
+        
+        <div class="form-group" style="width: 200px; margin-bottom: 0;">
+            <label class="form-label" style="font-size: 0.8rem; letter-spacing: 0.5px;">THREAT CLASSIFICATION</label>
+            <select name="label" id="selectLabel" class="form-input" style="background: #090a0f;">
+                <option value="ALL" {% if filter_label == 'ALL' %}selected{% endif %}>Show All Categories</option>
+                <option value="Violent" {% if filter_label == 'Violent' %}selected{% endif %}>Violent Incidents</option>
+                <option value="Non-Violent" {% if filter_label == 'Non-Violent' %}selected{% endif %}>Secure Areas</option>
+            </select>
+        </div>
+        
+        <div style="display: flex; gap: 0.75rem;">
+            <button type="submit" class="btn-glass" id="btnFilterSubmit" style="padding: 0.75rem 1.75rem;">
+                <i class="fas fa-filter"></i> Apply Filters
+            </button>
+            <a href="{% url 'history' %}" class="btn-glass-secondary" id="btnResetFilters" style="padding: 0.75rem 1.25rem;">
+                <i class="fas fa-rotate-left"></i> Reset
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- History Log Table -->
+<div class="glass-panel" style="padding: 1.5rem;" id="tablePanel">
+    <div class="table-responsive">
+        <table class="glass-table" id="historyTable">
+            <thead>
+                <tr>
+                    <th>Video Name</th>
+                    <th>Date & Time</th>
+                    <th>Compute Duration</th>
+                    <th>Violence Probability</th>
+                    <th>Threat Classification</th>
+                    <th>Security Action Alert</th>
+                    <th>Interactive Report</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in analyses %}
+                    <tr onclick="showAnalysisDetail({{ item.id }})" style="cursor: pointer;" id="row-analysis-{{ item.id }}">
+                        <td style="font-weight: 600; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            <i class="fas fa-file-video" style="color: var(--primary); margin-right: 0.5rem;"></i>
+                            {{ item.video_name }}
+                        </td>
+                        <td style="color: var(--text-muted); font-size: 0.88rem;">{{ item.created_at|date:"Y-m-d H:i:s" }}</td>
+                        <td style="font-family: monospace; font-size: 0.88rem;">
+                            {% if item.status == 'COMPLETED' %}
+                                {{ item.analysis_duration }}s
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td style="font-family: monospace; font-weight: 700; font-size: 1.05rem; color: {% if item.prediction_label == 'Violent' %}var(--danger){% else %}var(--success){% endif %};">
+                            {% if item.status == 'COMPLETED' %}
+                                {{ item.violence_percentage|floatformat:1 }}%
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if item.status == 'COMPLETED' %}
+                                {% if item.prediction_label == 'Violent' %}
+                                    <span class="badge badge-violent"><i class="fas fa-exclamation-triangle"></i> Violent</span>
+                                {% else %}
+                                    <span class="badge badge-nonviolent"><i class="fas fa-check-circle"></i> Secure</span>
+                                {% endif %}
+                            {% elif item.status == 'PROCESSING' %}
+                                <span class="badge badge-processing"><i class="fas fa-spinner fa-spin"></i> Processing</span>
+                            {% elif item.status == 'FAILED' %}
+                                <span class="badge badge-violent" style="background: rgba(239, 68, 68, 0.1); color: var(--danger); border-color: rgba(239, 68, 68, 0.2);"><i class="fas fa-circle-xmark"></i> Failed</span>
+                            {% else %}
+                                <span class="badge badge-pending"><i class="fas fa-clock"></i> Pending</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if item.alert %}
+                                <span class="badge badge-violent" id="row-alert-status-{{ item.id }}" style="font-size: 0.72rem; padding: 0.25rem 0.5rem;">
+                                    {{ item.alert.status }}
+                                </span>
+                            {% else %}
+                                <span style="color: var(--text-muted); font-size: 0.88rem;">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <button type="button" class="btn-glass-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; border-radius: 8px;">
+                                <i class="fas fa-chart-simple"></i> VIEW REPORT
+                            </button>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; padding: 4rem 1rem; color: var(--text-muted);">
+                            <div style="font-size: 2rem; color: rgba(255,255,255,0.05); margin-bottom: 1rem;">
+                                <i class="fas fa-folder-open"></i>
+                            </div>
+                            No matching video analysis logs found in the archives.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

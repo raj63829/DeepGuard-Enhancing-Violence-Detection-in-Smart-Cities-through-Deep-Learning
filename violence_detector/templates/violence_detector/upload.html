@@ -1,0 +1,182 @@
+{% extends 'violence_detector/base.html' %}
+{% load static %}
+
+{% block title %}Analyze Video | DeepGuard Platform{% endblock %}
+
+{% block content %}
+<div class="page-header" id="uploadHeader">
+    <div>
+        <h1 class="page-title">Analyze Video Footage</h1>
+        <p class="page-subtitle">Upload CCTV or security video files to run spatiotemporal violence threat analysis</p>
+    </div>
+</div>
+
+<div style="max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 2rem;">
+    <!-- Drag & Drop Upload Zone -->
+    <div class="glass-panel" style="padding: 2.5rem;">
+        <form action="{% url 'upload' %}" method="POST" enctype="multipart/form-data" id="uploadForm">
+            {% csrf_token %}
+            <input type="file" name="video" id="videoInput"
+                accept="video/mp4,video/avi,video/mkv,video/mov,image/gif,.gif" style="display: none;">
+
+            <div class="upload-zone" id="uploadZone">
+                <div class="upload-icon">
+                    <i class="fas fa-circle-nodes"></i>
+                </div>
+                <h2 class="upload-title">Drag & Drop Video / GIF File</h2>
+                <p class="upload-desc">Supports MP4, AVI, MKV, MOV, and GIF format files (Max 50MB)</p>
+                <button type="button" class="btn-glass" id="btnSelectFile">
+                    <i class="fas fa-file-video"></i> SELECT VIDEO FOOTAGE
+                </button>
+            </div>
+        </form>
+    </div>
+    <!-- Demo Guidelines & Pipeline Limitations Card -->
+    <div class="glass-panel"
+        style="padding: 2.25rem; border-color: rgba(245, 158, 11, 0.25); position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 1.25rem;"
+        id="calibrationGuidelinesCard">
+        <div
+            style="position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: linear-gradient(180deg, var(--warning) 0%, var(--primary) 100%);">
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+            <h3
+                style="font-size: 1.25rem; font-weight: 800; display: flex; align-items: center; gap: 0.65rem; color: var(--text-main); margin: 0;">
+                <i class="fas fa-compass"
+                    style="color: var(--warning); filter: drop-shadow(0 0 8px var(--warning)); animate: pulse 2s infinite;"></i>
+                <span>Real-World Calibration & Live Demo Guidelines</span>
+            </h3>
+            <span class="badge"
+                style="background: var(--warning-bg); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.3); font-size: 0.7rem; padding: 0.25rem 0.6rem; border-radius: 6px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">DEMO
+                TUTORIAL</span>
+        </div>
+
+        <!-- Core Warning Alert (Noise and Shake explanation) -->
+        <div
+            style="background: rgba(245, 158, 11, 0.06); border: 1px solid rgba(245, 158, 11, 0.12); border-radius: 12px; padding: 1.25rem; display: flex; gap: 1.25rem; align-items: flex-start;">
+            <div
+                style="background: rgba(245, 158, 11, 0.15); color: var(--warning); width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.15rem; margin-top: 2px;">
+                <i class="fas fa-triangle-exclamation"></i>
+            </div>
+            <div style="font-size: 0.88rem; line-height: 1.6;">
+                <strong
+                    style="color: var(--warning); display: block; margin-bottom: 0.4rem; font-size: 0.95rem; font-weight: 700;">Why
+                    do normal videos sometimes show "Violent"?</strong>
+                <p style="color: var(--text-main); margin-bottom: 0.75rem;">
+                    Our spatiotemporal pipeline computes <strong>Farneback Dense Optical Flow</strong> to track motion
+                    vectors. Normal static webcam recordings have tiny sub-pixel sensor fluctuations (<em>range -0.01 to
+                        0.01 pixels</em>). When a video has no major movement, OpenCV's MinMax normalization forcefully
+                    stretches this micro-noise to a full 0-255 range. The network sees this high-frequency visual noise
+                    and interprets it as aggressive, chaotic motion.
+                </p>
+                <p style="color: var(--text-muted); margin: 0;">
+                    Additionally, since the model is trained on fixed CCTV camera feeds (<em>RWF-2000 CCTV Fight
+                        Database</em>), handheld phone video shake creates global background movement. The network
+                    interprets this global flow energy as active struggling or physical conflict.
+                </p>
+            </div>
+        </div>
+
+        <!-- Demonstration Walkthrough Grid -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem;">
+            <!-- Secure Demo Case -->
+            <div
+                style="background: rgba(16, 185, 129, 0.03); border: 1px solid rgba(16, 185, 129, 0.1); border-radius: 12px; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                <h4
+                    style="font-size: 0.95rem; font-weight: 700; color: var(--success); display: flex; align-items: center; gap: 0.5rem; margin: 0;">
+                    <i class="fas fa-circle-check"></i> Testing "Secure" (Non-Violent)
+                </h4>
+                <ul
+                    style="color: var(--text-muted); font-size: 0.82rem; line-height: 1.6; padding-left: 1.2rem; margin: 0; display: flex; flex-direction: column; gap: 0.5rem;">
+                    <li><strong style="color: var(--text-main);">Stable Camera:</strong> Place your phone or laptop on a
+                        steady table/surface (do not hold it in your hand to avoid shake).</li>
+                    <li><strong style="color: var(--text-main);">Natural Movement:</strong> Do not sit completely frozen
+                        like a statue (otherwise micro-noise stretches). Smoothly walk into the frame, sit down, or
+                        gently raise your hand.</li>
+                    <li><strong style="color: var(--success);">Result:</strong> The model will accurately classify it as
+                        <strong>Secure / Non-Violent</strong>.
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Violent Demo Case -->
+            <div
+                style="background: rgba(239, 68, 68, 0.03); border: 1px solid rgba(239, 68, 68, 0.1); border-radius: 12px; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                <h4
+                    style="font-size: 0.95rem; font-weight: 700; color: var(--danger); display: flex; align-items: center; gap: 0.5rem; margin: 0;">
+                    <i class="fas fa-circle-xmark"></i> Testing "Violent" Threat
+                </h4>
+                <ul
+                    style="color: var(--text-muted); font-size: 0.82rem; line-height: 1.6; padding-left: 1.2rem; margin: 0; display: flex; flex-direction: column; gap: 0.5rem;">
+                    <li><strong style="color: var(--text-main);">Sudden Energy:</strong> Stand in front of the stable
+                        camera and perform sudden, rapid physical motions (e.g., mock punching, pushing, or sudden
+                        high-speed actions).</li>
+                    <li><strong style="color: var(--text-main);">Spatiotemporal Gradients:</strong> Sudden
+                        high-frequency actions generate actual large motion gradients that model registers.</li>
+                    <li><strong style="color: var(--danger);">Result:</strong> The system dispatches an active
+                        <strong>Violent Alert</strong> with high confidence.
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Report Citation Tip -->
+        <div
+            style="border-top: 1px dashed var(--border-glass); padding-top: 1rem; font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: flex-start; gap: 0.5rem; line-height: 1.5;">
+            <i class="fas fa-book-open" style="color: var(--primary); margin-top: 2px;"></i>
+            <span><strong>Project Report:</strong> Mention: <em>"The model is highly accurate on static CCTV
+                    surveillance feeds, but exhibits sensitivity to handheld camera shakes and sub-pixel sensor noise
+                    amplification due to MINMAX optical flow normalization on near-static frames."</em></span>
+        </div>
+    </div>
+
+    <!-- ML Pipeline System Information Card -->
+    <div class="glass-panel" style="padding: 2rem;" id="infoCard">
+        <h3
+            style="font-size: 1.15rem; font-weight: 700; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.5rem; color: var(--primary);">
+            <i class="fas fa-circle-info"></i> Gated 3D-CNN Inference Pipeline
+        </h3>
+
+        <div
+            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem; font-size: 0.88rem; line-height: 1.6;">
+            <div>
+                <strong style="color: #fff; display: block; margin-bottom: 0.25rem;">Spatiotemporal Model</strong>
+                <p style="color: var(--text-muted);">
+                    Utilizes a gated 3D Convolutional Neural Network trained on the RWF-2000 CCTV Fight Database to
+                    analyze complex spatial actions and optical flow motion trajectories concurrently.
+                </p>
+            </div>
+            <div>
+                <strong style="color: #fff; display: block; margin-bottom: 0.25rem;">Optical Flow Extraction</strong>
+                <p style="color: var(--text-muted);">
+                    Extracts exactly 64 uniform spatiotemporal frames and computes Farneback dense optical flow vector
+                    fields to accurately isolate sudden physical movements and collisions.
+                </p>
+            </div>
+            <div>
+                <strong style="color: #fff; display: block; margin-bottom: 0.25rem;">Automated Threat Dispatch</strong>
+                <p style="color: var(--text-muted);">
+                    Violent frames trigger automatic database logs and active security operator alerts. Operators can
+                    review detailed frame heatmaps and register custom incident logs.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // Trigger file selection on button click inside drag-and-drop zone
+        const selectBtn = document.getElementById('btnSelectFile');
+        const input = document.getElementById('videoInput');
+        if (selectBtn && input) {
+            selectBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                input.click();
+            });
+        }
+    });
+</script>
+{% endblock %}

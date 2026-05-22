@@ -1,0 +1,281 @@
+{% extends 'violence_detector/base.html' %}
+{% load static %}
+
+{% block title %}{{ evaluation.model_name }} | ML Report | DeepGuard{% endblock %}
+
+{% block extra_css %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  /* ── Back link ── */
+  .back-link { display: inline-flex; align-items: center; gap: .5rem; color: var(--text-muted); font-size: .85rem; text-decoration: none; margin-bottom: 1.5rem; transition: color .2s; }
+  .back-link:hover { color: var(--primary); }
+
+  /* ── Metric Cards ── */
+  .metric-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; margin-bottom: 2rem; }
+  @media (max-width: 800px) { .metric-cards { grid-template-columns: repeat(2, 1fr); } }
+  .metric-card { border-radius: 18px; padding: 1.75rem 1.25rem; text-align: center; position: relative; overflow: hidden; border: 1px solid var(--border-glass); background: rgba(255,255,255,.03); }
+  .metric-card::after { content:''; position:absolute; bottom:0; left:0; width:100%; height:3px; }
+  .metric-card.acc::after  { background: #818cf8; }
+  .metric-card.prec::after { background: #34d399; }
+  .metric-card.rec::after  { background: #fbbf24; }
+  .metric-card.f1::after   { background: #f87171; }
+  .metric-card-icon { font-size: 1.6rem; margin-bottom: .6rem; opacity: .75; }
+  .metric-card.acc  .metric-card-icon { color: #818cf8; }
+  .metric-card.prec .metric-card-icon { color: #34d399; }
+  .metric-card.rec  .metric-card-icon { color: #fbbf24; }
+  .metric-card.f1   .metric-card-icon { color: #f87171; }
+  .metric-value { font-size: 2.6rem; font-weight: 800; font-family: monospace; letter-spacing: -1px; }
+  .metric-card.acc  .metric-value { color: #818cf8; }
+  .metric-card.prec .metric-value { color: #34d399; }
+  .metric-card.rec  .metric-value { color: #fbbf24; }
+  .metric-card.f1   .metric-value { color: #f87171; }
+  .metric-label { font-size: .72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .6px; margin-top: .3rem; }
+
+  /* ── Progress bar ring substitute ── */
+  .metric-bar-wrap { margin-top: .75rem; background: rgba(255,255,255,.07); border-radius: 4px; height: 4px; overflow: hidden; }
+  .metric-bar-fill { height: 100%; border-radius: 4px; transition: width 1s cubic-bezier(.4,0,.2,1); }
+
+  /* ── Detail grid ── */
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+  @media (max-width: 800px) { .detail-grid { grid-template-columns: 1fr; } }
+
+  /* ── Confusion Matrix ── */
+  .cm-section { background: rgba(255,255,255,.03); border: 1px solid var(--border-glass); border-radius: 18px; padding: 1.75rem; }
+  .cm-title { font-size: .9rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 1.5rem; display: flex; align-items: center; gap: .5rem; }
+  .cm-grid { display: grid; grid-template-columns: auto 1fr 1fr; grid-template-rows: auto 1fr 1fr; gap: 6px; }
+  .cm-header { font-size: .7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .4px; display: flex; align-items: center; justify-content: center; padding: .4rem; }
+  .cm-cell { border-radius: 12px; padding: 1.25rem .75rem; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; }
+  .cm-tp { background: rgba(16,185,129,.15); border: 1px solid rgba(16,185,129,.3); }
+  .cm-tn { background: rgba(16,185,129,.10); border: 1px solid rgba(16,185,129,.2); }
+  .cm-fp { background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.25); }
+  .cm-fn { background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.25); }
+  .cm-count { font-size: 2rem; font-weight: 800; font-family: monospace; }
+  .cm-tp .cm-count, .cm-tn .cm-count { color: #34d399; }
+  .cm-fp .cm-count { color: #f87171; }
+  .cm-fn .cm-count { color: #fbbf24; }
+  .cm-tag { font-size: .65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; opacity: .7; }
+  .cm-row-label { writing-mode: horizontal-tb; font-size: .7rem; font-weight: 700; color: var(--text-muted); display: flex; align-items: center; justify-content: center; padding-right: .5rem; }
+  .cm-legend { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; font-size: .78rem; color: var(--text-muted); }
+  .cm-legend-item { display: flex; align-items: center; gap: .35rem; }
+  .cm-legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+
+  /* ── Chart panel ── */
+  .chart-panel { background: rgba(255,255,255,.03); border: 1px solid var(--border-glass); border-radius: 18px; padding: 1.75rem; }
+  .chart-title { font-size: .9rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 1.25rem; display: flex; align-items: center; gap: .5rem; }
+
+  /* ── Metadata card ── */
+  .meta-card { background: rgba(255,255,255,.03); border: 1px solid var(--border-glass); border-radius: 18px; padding: 1.75rem; }
+  .meta-row { display: flex; justify-content: space-between; align-items: flex-start; padding: .65rem 0; border-bottom: 1px dashed rgba(255,255,255,.06); font-size: .88rem; }
+  .meta-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .meta-key { color: var(--text-muted); font-weight: 600; }
+  .meta-val { color: var(--text-main); font-weight: 700; text-align: right; max-width: 60%; }
+  .notes-block { margin-top: 1rem; padding: 1rem; background: rgba(99,102,241,.06); border: 1px solid rgba(99,102,241,.15); border-radius: 10px; font-size: .82rem; color: var(--text-muted); line-height: 1.6; }
+</style>
+{% endblock %}
+
+{% block content %}
+<a href="{% url 'ml_report' %}" class="back-link" id="backToReport">
+    <i class="fas fa-arrow-left"></i> Back to ML Report
+</a>
+
+<!-- ── Page Header ── -->
+<div class="page-header" id="modelDetailHeader" style="margin-bottom: 2rem;">
+    <div>
+        <h1 class="page-title">
+            <i class="fas {% if 'CNN' in evaluation.model_name or '3D' in evaluation.model_name %}fa-microchip{% elif 'Forest' in evaluation.model_name %}fa-tree{% elif 'SVM' in evaluation.model_name %}fa-vector-square{% elif 'Logistic' in evaluation.model_name %}fa-chart-line{% else %}fa-circle-nodes{% endif %}" style="color:var(--primary);font-size:1.5rem;margin-right:.5rem;"></i>
+            {{ evaluation.model_name }}
+        </h1>
+        <p class="page-subtitle">
+            Trained {{ evaluation.created_at|date:"F d, Y" }}
+            &nbsp;·&nbsp; Dataset: {{ evaluation.dataset_size }} samples
+            {% if evaluation.training_time > 0 %}
+            &nbsp;·&nbsp; Training time: {{ evaluation.training_time }}s
+            {% endif %}
+        </p>
+    </div>
+</div>
+
+<!-- ── Metric Cards ── -->
+<div class="metric-cards">
+    <div class="metric-card acc" id="cardAccuracy">
+        <div class="metric-card-icon"><i class="fas fa-bullseye"></i></div>
+        <div class="metric-value">{{ evaluation.accuracy_pct }}%</div>
+        <div class="metric-label">Accuracy</div>
+        <div class="metric-bar-wrap">
+            <div class="metric-bar-fill" style="width:{{ evaluation.accuracy_pct }}%; background:#818cf8;" id="barAcc"></div>
+        </div>
+    </div>
+    <div class="metric-card prec" id="cardPrecision">
+        <div class="metric-card-icon"><i class="fas fa-crosshairs"></i></div>
+        <div class="metric-value">{{ evaluation.precision_pct }}%</div>
+        <div class="metric-label">Precision</div>
+        <div class="metric-bar-wrap">
+            <div class="metric-bar-fill" style="width:{{ evaluation.precision_pct }}%; background:#34d399;" id="barPrec"></div>
+        </div>
+    </div>
+    <div class="metric-card rec" id="cardRecall">
+        <div class="metric-card-icon"><i class="fas fa-magnifying-glass"></i></div>
+        <div class="metric-value">{{ evaluation.recall_pct }}%</div>
+        <div class="metric-label">Recall</div>
+        <div class="metric-bar-wrap">
+            <div class="metric-bar-fill" style="width:{{ evaluation.recall_pct }}%; background:#fbbf24;" id="barRec"></div>
+        </div>
+    </div>
+    <div class="metric-card f1" id="cardF1">
+        <div class="metric-card-icon"><i class="fas fa-star"></i></div>
+        <div class="metric-value">{{ evaluation.f1_pct }}%</div>
+        <div class="metric-label">F1-Score</div>
+        <div class="metric-bar-wrap">
+            <div class="metric-bar-fill" style="width:{{ evaluation.f1_pct }}%; background:#f87171;" id="barF1"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Confusion Matrix + Bar Chart ── -->
+<div class="detail-grid">
+
+    <!-- Confusion Matrix -->
+    <div class="cm-section" id="confusionMatrixSection">
+        <div class="cm-title"><i class="fas fa-table-cells" style="color:var(--primary)"></i> Confusion Matrix</div>
+
+        <div class="cm-grid" id="cmGrid">
+            <!-- Top-left empty corner -->
+            <div></div>
+            <!-- Column headers: Predicted -->
+            <div class="cm-header" style="color:#34d399;">Predicted<br>Positive</div>
+            <div class="cm-header" style="color:#f87171;">Predicted<br>Negative</div>
+
+            <!-- Row: Actual Positive -->
+            <div class="cm-row-label" style="color:#34d399;">Actual<br>Positive</div>
+            <div class="cm-cell cm-tp" id="cmTP">
+                <span class="cm-count">{{ evaluation.true_positive }}</span>
+                <span class="cm-tag" style="color:#34d399;">True Positive</span>
+            </div>
+            <div class="cm-cell cm-fn" id="cmFN">
+                <span class="cm-count">{{ evaluation.false_negative }}</span>
+                <span class="cm-tag" style="color:#fbbf24;">False Negative</span>
+            </div>
+
+            <!-- Row: Actual Negative -->
+            <div class="cm-row-label" style="color:#f87171;">Actual<br>Negative</div>
+            <div class="cm-cell cm-fp" id="cmFP">
+                <span class="cm-count">{{ evaluation.false_positive }}</span>
+                <span class="cm-tag" style="color:#f87171;">False Positive</span>
+            </div>
+            <div class="cm-cell cm-tn" id="cmTN">
+                <span class="cm-count">{{ evaluation.true_negative }}</span>
+                <span class="cm-tag" style="color:#34d399;">True Negative</span>
+            </div>
+        </div>
+
+        <div class="cm-legend">
+            <div class="cm-legend-item"><div class="cm-legend-dot" style="background:#34d399;"></div> TP — Correctly identified violent</div>
+            <div class="cm-legend-item"><div class="cm-legend-dot" style="background:#34d399;opacity:.6;"></div> TN — Correctly identified safe</div>
+            <div class="cm-legend-item"><div class="cm-legend-dot" style="background:#f87171;"></div> FP — False alarm (safe → violent)</div>
+            <div class="cm-legend-item"><div class="cm-legend-dot" style="background:#fbbf24;"></div> FN — Missed violence</div>
+        </div>
+    </div>
+
+    <!-- Per-model radar / bar chart -->
+    <div class="chart-panel" id="modelBarChartPanel">
+        <div class="chart-title"><i class="fas fa-chart-bar" style="color:#a78bfa;"></i> Metric Breakdown</div>
+        <canvas id="modelBarChart" height="260"></canvas>
+    </div>
+</div>
+
+<!-- ── Metadata Card ── -->
+<div class="meta-card" id="metadataCard">
+    <div class="cm-title" style="margin-bottom:1rem;"><i class="fas fa-circle-info" style="color:var(--primary);"></i> Model Metadata</div>
+    <div class="meta-row">
+        <span class="meta-key">Model Type</span>
+        <span class="meta-val">{{ evaluation.model_name }}</span>
+    </div>
+    <div class="meta-row">
+        <span class="meta-key">Dataset Size</span>
+        <span class="meta-val">{{ evaluation.dataset_size }} samples</span>
+    </div>
+    <div class="meta-row">
+        <span class="meta-key">Training Time</span>
+        <span class="meta-val">{% if evaluation.training_time > 0 %}{{ evaluation.training_time }} seconds{% else %}N/A (offline){% endif %}</span>
+    </div>
+    <div class="meta-row">
+        <span class="meta-key">Total Predictions (TP+TN+FP+FN)</span>
+        <span class="meta-val">{{ evaluation.true_positive|add:evaluation.true_negative|add:evaluation.false_positive|add:evaluation.false_negative }}</span>
+    </div>
+    <div class="meta-row">
+        <span class="meta-key">Evaluated On</span>
+        <span class="meta-val">{{ evaluation.created_at|date:"F d, Y — H:i" }}</span>
+    </div>
+    <div class="meta-row">
+        <span class="meta-key">Evaluated By</span>
+        <span class="meta-val">{{ evaluation.user.username|default:"System" }}</span>
+    </div>
+    {% if evaluation.notes %}
+    <div class="notes-block" id="modelNotes">
+        <strong style="color:var(--text-main);display:block;margin-bottom:.35rem;">
+            <i class="fas fa-note-sticky"></i> Notes
+        </strong>
+        {{ evaluation.notes }}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // ── Metric bar chart ────────────────────────────────────────────────────
+    new Chart(document.getElementById('modelBarChart'), {
+        type: 'bar',
+        data: {
+            labels: ['Accuracy', 'Precision', 'Recall', 'F1-Score'],
+            datasets: [{
+                label: '{{ evaluation.model_name|escapejs }}',
+                data: [
+                    {{ evaluation.accuracy_pct }},
+                    {{ evaluation.precision_pct }},
+                    {{ evaluation.recall_pct }},
+                    {{ evaluation.f1_pct }},
+                ],
+                backgroundColor: [
+                    'rgba(129,140,248,.6)',
+                    'rgba(52,211,153,.6)',
+                    'rgba(251,191,36,.6)',
+                    'rgba(248,113,113,.6)',
+                ],
+                borderColor: ['#818cf8', '#34d399', '#fbbf24', '#f87171'],
+                borderWidth: 1.5,
+                borderRadius: 8,
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#1e2130',
+                    titleColor: '#e2e8f0',
+                    bodyColor: '#94a3b8',
+                    callbacks: { label: ctx => ` ${ctx.raw}%` }
+                }
+            },
+            scales: {
+                x: {
+                    min: 0, max: 100,
+                    ticks: { color: '#64748b', callback: v => v + '%' },
+                    grid: { color: 'rgba(255,255,255,.06)' }
+                },
+                y: { ticks: { color: '#94a3b8', font: { size: 12, weight: '600' } }, grid: { display: false } }
+            }
+        }
+    });
+
+    // ── Animate metric bars on load ─────────────────────────────────────────
+    ['barAcc','barPrec','barRec','barF1'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { const w = el.style.width; el.style.width='0'; setTimeout(() => el.style.width = w, 100); }
+    });
+});
+</script>
+{% endblock %}

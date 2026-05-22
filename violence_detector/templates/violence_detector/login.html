@@ -1,0 +1,63 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | DeepGuard System</title>
+    <!-- Meta Descriptions for SEO -->
+    <meta name="description" content="Secure login to DeepGuard Violence Detection and Smart Surveillance Console.">
+    <!-- Outfit Font & Styles -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body>
+    <div class="auth-wrapper">
+        <div class="auth-card glass-panel" id="loginCard">
+            <div class="auth-header">
+                <div class="auth-logo" id="loginLogo">
+                    <i class="fas fa-shield-halved"></i>
+                </div>
+                <h1 class="auth-title">Welcome Back</h1>
+                <p class="auth-subtitle">Sign in to access secure detection logs</p>
+            </div>
+            
+            <form method="POST" id="loginForm">
+                {% csrf_token %}
+                
+                {% if form.non_field_errors %}
+                    <div style="background:var(--danger-bg); border: 1px solid rgba(239, 68, 68, 0.2); padding: 0.75rem 1rem; border-radius:10px; margin-bottom:1.5rem; font-size:0.88rem; color:var(--danger);">
+                        {% for error in form.non_field_errors %}
+                            <p><i class="fas fa-triangle-exclamation"></i> {{ error }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="id_username" class="form-label">USERNAME</label>
+                    <input type="text" name="username" autofocus required id="id_username" class="form-input" placeholder="Type username..." autocomplete="username">
+                    {% if form.username.errors %}
+                        <div class="django-errorlist">{{ form.username.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="form-group" style="margin-bottom:2rem;">
+                    <label for="id_password" class="form-label">SECURITY KEY / PASSWORD</label>
+                    <input type="password" name="password" required id="id_password" class="form-input" placeholder="Type password..." autocomplete="current-password">
+                    {% if form.password.errors %}
+                        <div class="django-errorlist">{{ form.password.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <button type="submit" class="btn-glass" style="width:100%; justify-content:center; padding:0.85rem;" id="btnLoginSubmit">
+                    <span>ACCESS CONSOLE</span> <i class="fas fa-arrow-right"></i>
+                </button>
+            </form>
+
+            <div class="auth-footer">
+                <p>Authorized access only. New operator? <a href="{% url 'register' %}" id="linkRegister">Register Profile</a></p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
